@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta ONPE - Miembros de Mesa</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #1a237e, #283593);
+            color: white;
+            padding: 20px 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        .header h1 { font-size: 1.5rem; font-weight: 600; }
+        .header p { font-size: 0.85rem; opacity: 0.8; margin-top: 4px; }
+
+        /* Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Cards */
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+        .card h2 {
+            font-size: 1.1rem;
+            color: #1a237e;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e8eaf6;
+        }
+
+        /* Input area */
+        .input-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .input-section { grid-template-columns: 1fr; }
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 12px;
+            font-family: 'Consolas', monospace;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #3f51b5;
+        }
+
+        .instrucciones {
+            background: #e8eaf6;
+            border-radius: 8px;
+            padding: 16px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        .instrucciones li { margin-bottom: 6px; margin-left: 20px; }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .btn-primary { background: #1a237e; color: white; }
+        .btn-success { background: #2e7d32; color: white; }
+        .btn-download { background: #e65100; color: white; }
+        .btn-clear { background: #757575; color: white; }
+
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .stat-card .numero {
+            font-size: 2rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .stat-card .etiqueta {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 4px;
+        }
+        .stat-total .numero { color: #1a237e; }
+        .stat-titular .numero { color: #2e7d32; }
+        .stat-suplente .numero { color: #e65100; }
+        .stat-no .numero { color: #757575; }
+
+        /* Status bar */
+        .status-bar {
+            padding: 10px 16px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        .status-bar.info { display: block; background: #e3f2fd; color: #1565c0; }
+        .status-bar.success { display: block; background: #e8f5e9; color: #2e7d32; }
+        .status-bar.error { display: block; background: #fbe9e7; color: #c62828; }
+        .status-bar.loading { display: block; background: #fff3e0; color: #e65100; }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #e65100;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Table */
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        thead th {
+            background: #1a237e;
+            color: white;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+        }
+        tbody td {
+            padding: 10px 16px;
+            border-bottom: 1px solid #eee;
+        }
+        tbody tr:hover { background: #f5f5f5; }
+
+        /* Badges por cargo */
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .badge-titular {
+            background: #c8e6c9;
+            color: #1b5e20;
+        }
+        .badge-suplente {
+            background: #fff3e0;
+            color: #e65100;
+        }
+        .badge-no {
+            background: #f5f5f5;
+            color: #757575;
+        }
+
+        /* Filter */
+        .filtros {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .filtro-btn {
+            padding: 6px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+        .filtro-btn:hover { border-color: #1a237e; }
+        .filtro-btn.active {
+            background: #1a237e;
+            color: white;
+            border-color: #1a237e;
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+        .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Consulta Electoral ONPE - Miembros de Mesa</h1>
+        <p>Portal: consultaelectoral.onpe.gob.pe | Verificacion de miembros de mesa y suplentes</p>
+    </div>
+
+    <div class="container">
+        <!-- Input Card -->
+        <div class="card">
+            <h2>1. Ingresar DNIs</h2>
+            <div class="input-section">
+                <div>
+                    <textarea id="dniInput" placeholder="Ingresa los DNIs (uno por linea):&#10;&#10;12345678&#10;87654321&#10;11223344&#10;..."></textarea>
+                </div>
+                <div class="instrucciones">
+                    <strong>Instrucciones:</strong>
+                    <ul>
+                        <li>Ingresa un DNI por linea (8 digitos)</li>
+                        <li>Puedes pegar una lista completa</li>
+                        <li>Los DNIs invalidos seran ignorados</li>
+                        <li>Haz clic en <strong>"Cargar DNIs"</strong> para validarlos</li>
+                        <li>Luego clic en <strong>"Iniciar Consulta"</strong> para buscar en ONPE</li>
+                    </ul>
+                    <br>
+                    <strong>Cargos detectados:</strong>
+                    <ul>
+                        <li><span class="badge badge-titular">TITULAR</span> Presidente, Secretario, Tercer Miembro</li>
+                        <li><span class="badge badge-suplente">SUPLENTE</span> Suplente 1 al 5</li>
+                        <li><span class="badge badge-no">NO ES MIEMBRO</span></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="cargarDNIs()">Cargar DNIs</button>
+                <button class="btn btn-success" id="btnConsultar" onclick="iniciarConsulta()" disabled>Iniciar Consulta</button>
+                <button class="btn btn-download" id="btnDescargar" onclick="descargarExcel()" disabled>Descargar Excel</button>
+                <button class="btn btn-clear" onclick="limpiar()">Limpiar Campo</button>
+                <button class="btn btn-clear" onclick="limpiarResultados()" style="background:#c62828">Borrar Todo</button>
+            </div>
+        </div>
+
+        <!-- Status -->
+        <div class="status-bar" id="statusBar"></div>
+
+        <!-- Stats -->
+        <div class="stats" id="statsSection" style="display: none;">
+            <div class="stat-card stat-total">
+                <div class="numero" id="statTotal">0</div>
+                <div class="etiqueta">Total Consultados</div>
+            </div>
+            <div class="stat-card stat-titular">
+                <div class="numero" id="statTitulares">0</div>
+                <div class="etiqueta">Titulares</div>
+            </div>
+            <div class="stat-card stat-suplente">
+                <div class="numero" id="statSuplentes">0</div>
+                <div class="etiqueta">Suplentes</div>
+            </div>
+            <div class="stat-card stat-no">
+                <div class="numero" id="statNo">0</div>
+                <div class="etiqueta">No Miembros</div>
+            </div>
+        </div>
+
+        <!-- Results Table -->
+        <div class="card" id="resultadosCard" style="display: none;">
+            <h2>2. Resultados</h2>
+
+            <div class="filtros">
+                <button class="filtro-btn active" onclick="filtrar('todos', this)">Todos</button>
+                <button class="filtro-btn" onclick="filtrar('titular', this)">Titulares</button>
+                <button class="filtro-btn" onclick="filtrar('suplente', this)">Suplentes</button>
+                <button class="filtro-btn" onclick="filtrar('no', this)">No Miembros</button>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>DNI</th>
+                            <th>MIEMBRO DE MESA</th>
+                            <th>NOMBRE</th>
+                            <th>UBICACION</th>
+                            <th>DIRECCION</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let resultadosData = [];
+        let pollingInterval = null;
+
+        // Cargar resultados existentes al iniciar
+        window.addEventListener('DOMContentLoaded', () => {
+            const datosIniciales = {{ resultados | tojson }};
+            if (datosIniciales && datosIniciales.length > 0) {
+                resultadosData = datosIniciales;
+                mostrarResultados(datosIniciales);
+                document.getElementById('btnDescargar').disabled = false;
+            }
+        });
+
+        function setStatus(msg, tipo) {
+            const bar = document.getElementById('statusBar');
+            bar.className = 'status-bar ' + tipo;
+            if (tipo === 'loading') {
+                bar.innerHTML = '<span class="spinner"></span>' + msg;
+            } else {
+                bar.innerHTML = msg;
+            }
+        }
+
+        function cargarDNIs() {
+            const texto = document.getElementById('dniInput').value.trim();
+            if (!texto) {
+                setStatus('Ingresa al menos un DNI', 'error');
+                return;
+            }
+
+            const dnis = texto.split('\n')
+                .map(d => d.trim())
+                .filter(d => d.length > 0);
+
+            fetch('/api/cargar-dnis', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ dnis })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    setStatus(data.error, 'error');
+                    return;
+                }
+                let msg = data.mensaje;
+                if (data.invalidos && data.invalidos.length > 0) {
+                    msg += ' | DNIs invalidos: ' + data.invalidos.join(', ');
+                }
+                setStatus(msg, 'success');
+                document.getElementById('btnConsultar').disabled = false;
+            })
+            .catch(() => setStatus('Error al cargar DNIs', 'error'));
+        }
+
+        function iniciarConsulta() {
+            document.getElementById('btnConsultar').disabled = true;
+            setStatus('Iniciando consulta al portal ONPE... Esto puede tomar unos minutos.', 'loading');
+
+            fetch('/api/consultar', { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    setStatus(data.error, 'error');
+                    document.getElementById('btnConsultar').disabled = false;
+                    return;
+                }
+                // Polling para verificar estado
+                pollingInterval = setInterval(verificarEstado, 3000);
+            })
+            .catch(() => {
+                setStatus('Error al iniciar consulta', 'error');
+                document.getElementById('btnConsultar').disabled = false;
+            });
+        }
+
+        function verificarEstado() {
+            fetch('/api/estado')
+            .then(r => r.json())
+            .then(data => {
+                if (data.en_proceso) {
+                    setStatus(data.mensaje, 'loading');
+                } else {
+                    clearInterval(pollingInterval);
+                    setStatus(data.mensaje, 'success');
+                    cargarResultados();
+                    document.getElementById('btnConsultar').disabled = false;
+                }
+            });
+        }
+
+        function cargarResultados() {
+            fetch('/api/resultados')
+            .then(r => r.json())
+            .then(data => {
+                resultadosData = data;
+                mostrarResultados(data);
+                document.getElementById('btnDescargar').disabled = false;
+            });
+        }
+
+        function mostrarResultados(datos) {
+            if (!datos || datos.length === 0) return;
+
+            // Stats
+            const total = datos.length;
+            const titulares = datos.filter(d => d.MIEMBRO_DE_MESA.includes('TITULAR')).length;
+            const suplentes = datos.filter(d => d.MIEMBRO_DE_MESA.includes('SUPLENTE')).length;
+            const noMiembros = datos.filter(d => d.MIEMBRO_DE_MESA.includes('NO ES')).length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statTitulares').textContent = titulares;
+            document.getElementById('statSuplentes').textContent = suplentes;
+            document.getElementById('statNo').textContent = noMiembros;
+            document.getElementById('statsSection').style.display = 'grid';
+
+            // Table
+            renderTabla(datos);
+            document.getElementById('resultadosCard').style.display = 'block';
+        }
+
+        function renderTabla(datos) {
+            const tbody = document.getElementById('tablaBody');
+            tbody.innerHTML = '';
+
+            datos.forEach((r, i) => {
+                const tr = document.createElement('tr');
+                const cargo = r.MIEMBRO_DE_MESA;
+                let badgeClass = 'badge-no';
+                if (cargo.includes('TITULAR')) badgeClass = 'badge-titular';
+                else if (cargo.includes('SUPLENTE')) badgeClass = 'badge-suplente';
+
+                tr.innerHTML = `
+                    <td>${i + 1}</td>
+                    <td><strong>${r.DNI}</strong></td>
+                    <td><span class="badge ${badgeClass}">${cargo}</span></td>
+                    <td>${r.NOMBRE || '-'}</td>
+                    <td>${r.UBICACION || '-'}</td>
+                    <td>${r.DIRECCION || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filtrar(tipo, btn) {
+            document.querySelectorAll('.filtro-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            let datos = resultadosData;
+            if (tipo === 'titular') datos = resultadosData.filter(d => d.MIEMBRO_DE_MESA.includes('TITULAR'));
+            else if (tipo === 'suplente') datos = resultadosData.filter(d => d.MIEMBRO_DE_MESA.includes('SUPLENTE'));
+            else if (tipo === 'no') datos = resultadosData.filter(d => d.MIEMBRO_DE_MESA.includes('NO ES'));
+
+            renderTabla(datos);
+        }
+
+        function descargarExcel() {
+            window.location.href = '/api/descargar-excel';
+        }
+
+        function limpiar() {
+            document.getElementById('dniInput').value = '';
+            document.getElementById('statusBar').className = 'status-bar';
+            document.getElementById('btnConsultar').disabled = true;
+        }
+
+        function limpiarResultados() {
+            if (!confirm('Esto borrara TODOS los resultados acumulados. Continuar?')) return;
+            fetch('/api/limpiar', { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                setStatus(data.mensaje, 'success');
+                resultadosData = [];
+                document.getElementById('statsSection').style.display = 'none';
+                document.getElementById('resultadosCard').style.display = 'none';
+                document.getElementById('btnDescargar').disabled = true;
+            });
+        }
+    </script>
+</body>
+</html>

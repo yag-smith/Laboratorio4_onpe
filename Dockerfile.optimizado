@@ -1,0 +1,50 @@
+# =============================================================
+# Dockerfile.optimizado - Consulta Electoral ONPE (Optimizado)
+# Mejoras: capas optimizadas, usuario no-root, healthcheck,
+#          limpieza de cache, variables de entorno
+# =============================================================
+FROM python:3.12-slim
+
+LABEL maintainer="David"
+LABEL description="Consulta Electoral ONPE - Miembros de Mesa (Optimizado)"
+LABEL version="2.0"
+
+# Variables de entorno
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    FLASK_APP=app.py
+
+WORKDIR /app
+
+# Instalar dependencias Python primero (mejor cache de capas)
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Instalar Chromium + dependencias del sistema en una sola capa y limpiar cache
+RUN playwright install chromium \
+    && playwright install-deps chromium \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
+
+# Crear usuario no-root
+RUN groupadd -r appuser && useradd -r -g appuser -d /app -s /sbin/nologin appuser
+
+# Copiar codigo fuente
+COPY consulta_onpe.py .
+COPY app.py .
+COPY templates/ templates/
+COPY static/ static/
+
+# Permisos y directorio de resultados
+RUN mkdir -p /app/resultados && chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/')" || exit 1
+
+CMD ["python", "app.py"]

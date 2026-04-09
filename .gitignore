@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# Resultados generados
+resultados.json
+resultados_miembros_mesa.xlsx
+dni_lista.xlsx
+
+# Debug
+debug_*.png
+debug_*.html
+
+# Docker
+edgedriver.zip
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log
+
+# Variables de entorno
+.env
+.env.local
+
+# Claude
+.claude/

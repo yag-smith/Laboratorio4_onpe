@@ -1,0 +1,66 @@
+# =============================================================
+# Dockerfile.multistage - Consulta Electoral ONPE (Multi-Stage)
+# Etapa 1: Instalar dependencias Python en virtualenv aislado
+# Etapa 2: Imagen final con Chromium y solo lo necesario
+# =============================================================
+
+# ---- ETAPA 1: Builder (dependencias Python) ----
+FROM python:3.12-slim AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /build
+
+# Crear virtualenv aislado e instalar dependencias
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+
+# ---- ETAPA 2: Runtime (imagen final) ----
+FROM python:3.12-slim AS runtime
+
+LABEL maintainer="David"
+LABEL description="Consulta Electoral ONPE - Miembros de Mesa (Multi-Stage)"
+LABEL version="2.0"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    FLASK_APP=app.py
+
+WORKDIR /app
+
+# Copiar virtualenv completo desde builder
+COPY --from=builder /opt/venv /opt/venv
+
+# Instalar Chromium de Playwright + dependencias del sistema y limpiar
+RUN playwright install chromium \
+    && playwright install-deps chromium \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
+
+# Crear usuario no-root
+RUN groupadd -r appuser && useradd -r -g appuser -d /app -s /sbin/nologin appuser
+
+# Copiar codigo fuente
+COPY consulta_onpe.py .
+COPY app.py .
+COPY templates/ templates/
+COPY static/ static/
+
+# Permisos
+RUN mkdir -p /app/resultados && chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/')" || exit 1
+
+CMD ["python", "app.py"]
